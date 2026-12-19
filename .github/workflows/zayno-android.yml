@@ -1,0 +1,193 @@
+# Zayno Collect - Android build (arm64-v8a APK)
+#
+# Adapted from upstream android.yml. Differences:
+#   - builds the "zayno" brand profile (branding/zayno/brand.cmake)
+#   - no Lutra secrets: Mergin API key and Trimble provider are off
+#   - signs with the Zayno keystore from repository secrets
+#   - caches vcpkg binaries in this repository owner's GitHub Packages,
+#     so the first (slow) dependency build is reused by later runs
+#   - one ABI (arm64-v8a) and APK only, to keep run time down
+#
+# Repository secrets:   ZAYNO_KEYSTORE_BASE64, ZAYNO_KEYSTORE_PASS, ZAYNO_KEYSTORE_ALIAS
+# Repository variable:  ZAYNO_SERVER_URL (e.g. https://sync.example.com)
+
+name: Zayno Android Build
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - zayno
+
+concurrency:
+  group: zayno-android-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  zayno_android:
+    runs-on: macos-26
+    timeout-minutes: 360
+    env:
+      NDK_VERSION_FULL: r28c
+      JDK_VERSION: 17
+      SDK_PLATFORM: android-36
+      SDK_BUILD_TOOLS: 36.0.0
+      CMAKE_VERSION: '4.3.2'
+      XC_VERSION: '26.4.1'
+      TRIPLET: arm64-android
+      ANDROID_ABI: arm64-v8a
+      VCPKG_ROOT: '${{ github.workspace }}/vcpkg'
+      VCPKG_BINARY_SOURCES: 'clear;nuget,ZaynoCache,readwrite'
+      QT_ANDROID_KEYSTORE_ALIAS: ${{ secrets.ZAYNO_KEYSTORE_ALIAS }}
+      QT_ANDROID_KEYSTORE_KEY_PASS: ${{ secrets.ZAYNO_KEYSTORE_PASS }}
+      QT_ANDROID_KEYSTORE_STORE_PASS: ${{ secrets.ZAYNO_KEYSTORE_PASS }}
+
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          path: mm
+
+      - name: Check settings
+        run: |
+          missing=0
+          for v in ZAYNO_KEYSTORE_BASE64 ZAYNO_KEYSTORE_PASS ZAYNO_KEYSTORE_ALIAS; do
+            if [ -z "${!v}" ]; then echo "::error::Repository secret $v is not set"; missing=1; fi
+          done
+          if [ -z "$ZAYNO_SERVER_URL" ]; then echo "::warning::Repository variable ZAYNO_SERVER_URL is not set; the app will use a placeholder server"; fi
+          exit $missing
+        env:
+          ZAYNO_KEYSTORE_BASE64: ${{ secrets.ZAYNO_KEYSTORE_BASE64 }}
+          ZAYNO_KEYSTORE_PASS: ${{ secrets.ZAYNO_KEYSTORE_PASS }}
+          ZAYNO_KEYSTORE_ALIAS: ${{ secrets.ZAYNO_KEYSTORE_ALIAS }}
+          ZAYNO_SERVER_URL: ${{ vars.ZAYNO_SERVER_URL }}
+
+      - name: Delete unused Xcode versions to reclaim disk space
+        run: |
+          find /Applications/Xcode_* -maxdepth 0 -type d ! -name 'Xcode_${{ env.XC_VERSION }}.app' -exec rm -rf {} \;
+
+      - name: Install build dependencies
+        run: |
+          brew uninstall cmake || true
+          brew install automake bison flex gnu-sed autoconf-archive libtool gettext openssl mono
+          echo $(brew --prefix bison)/bin >> $GITHUB_PATH
+          echo $(brew --prefix flex)/bin >> $GITHUB_PATH
+          echo $(brew --prefix gettext)/bin >> $GITHUB_PATH
+
+      - name: Install CMake and Ninja
+        uses: lukka/get-cmake@latest
+        with:
+          cmakeVersion: ${{ env.CMAKE_VERSION }}
+
+      - name: Setup Xcode
+        uses: maxim-lobanov/setup-xcode@v1.7.0
+        with:
+          xcode-version: ${{ env.XC_VERSION }}
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2.25
+        with:
+          key: zayno-ccache-${{ env.TRIPLET }}
+          max-size: 200M
+
+      - uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: ${{ env.NDK_VERSION_FULL }}
+          add-to-path: true
+
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ env.JDK_VERSION }}
+          distribution: zulu
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
+
+      - name: Install Android tools
+        run: |
+          android sdk install "platforms/${SDK_PLATFORM}" "build-tools/${SDK_BUILD_TOOLS}" platform-tools
+
+      - name: Restore Zayno keystore
+        env:
+          ZAYNO_KEYSTORE_BASE64: ${{ secrets.ZAYNO_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ZAYNO_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/zayno.keystore"
+          echo "QT_ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/zayno.keystore" >> $GITHUB_ENV
+
+      - name: Install vcpkg
+        run: |
+          mkdir -p "$VCPKG_ROOT" && cd "$VCPKG_ROOT"
+          git init
+          git remote add origin https://github.com/microsoft/vcpkg.git
+          git fetch --depth 1 origin "$(cat ${{ github.workspace }}/mm/VCPKG_BASELINE)"
+          git checkout FETCH_HEAD
+          ./bootstrap-vcpkg.sh
+
+      - name: Setup vcpkg binary cache (GitHub Packages)
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          NUGET=$(${VCPKG_ROOT}/vcpkg fetch nuget | tail -n 1)
+          mono "$NUGET" sources add \
+            -source "https://nuget.pkg.github.com/${OWNER}/index.json" \
+            -storepasswordincleartext \
+            -name "ZaynoCache" \
+            -username "${{ github.repository_owner }}" \
+            -password "${{ secrets.GITHUB_TOKEN }}"
+          mono "$NUGET" setapikey "${{ secrets.GITHUB_TOKEN }}" \
+            -source "https://nuget.pkg.github.com/${OWNER}/index.json"
+
+      - name: Calculate build number
+        run: |
+          echo "MM_VERSION_CODE=${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
+          echo ":rocket: Build number: ${GITHUB_RUN_NUMBER}" >> $GITHUB_STEP_SUMMARY
+
+      - name: Configure app
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          mkdir -p ${{ github.workspace }}/build-mm && cd ${{ github.workspace }}/build-mm
+          export PATH=${VCPKG_ROOT}:$PATH
+          cmake \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DMM_BRAND=zayno \
+            -DZAYNO_SERVER_URL="${{ vars.ZAYNO_SERVER_URL || 'https://CHANGE-ME.invalid' }}" \
+            -DANDROID_SDK_ROOT=${ANDROID_SDK_ROOT} \
+            -DVCPKG_HOST_TRIPLET=arm64-osx \
+            -DVCPKG_TARGET_TRIPLET=${TRIPLET} \
+            -DVCPKG_INSTALL_OPTIONS="--allow-unsupported" \
+            -DANDROID_ABI=${ANDROID_ABI} \
+            -DQT_ANDROID_ABIS=${ANDROID_ABI} \
+            -DQT_ANDROID_SIGN_APK=Yes \
+            -DUSE_MM_SERVER_API_KEY=FALSE \
+            -DWITH_TRIMBLE_PROVIDERS=FALSE \
+            -DUSE_KEYCHAIN=No \
+            -DCMAKE_TOOLCHAIN_FILE:PATH="${VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake" \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -GNinja \
+            -S ../mm \
+            -B ./
+
+      - name: Build APK
+        env:
+          ANDROID_NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: |
+          cd ${{ github.workspace }}/build-mm
+          ninja apk
+          find . -name "*.apk"
+
+      - name: Rename APK
+        run: |
+          mv ${{ github.workspace }}/build-mm/app/android-build/build/outputs/apk/release/android-build-release-signed.apk \
+             ${{ github.workspace }}/zayno-collect-${MM_VERSION_CODE}-${ANDROID_ABI}.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v6
+        with:
+          name: Zayno Collect ${{ env.MM_VERSION_CODE }} APK [${{ env.ANDROID_ABI }}]
+          path: ${{ github.workspace }}/zayno-collect-${{ env.MM_VERSION_CODE }}-${{ env.ANDROID_ABI }}.apk
