@@ -178,7 +178,11 @@ MMPage {
 
           text: root.apiRoot
 
-          onClicked: changeServerDrawerLoader.active = true
+          onClicked: {
+            if ( !__managedMode ) {
+              changeServerDrawerLoader.active = true
+            }
+          }
         }
 
         MMListFooterSpacer { height: __style.safeAreaBottom + __style.margin20 }

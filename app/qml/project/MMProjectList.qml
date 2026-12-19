@@ -52,7 +52,7 @@ Item {
 
     Component.onCompleted: {
       // set proper footer (add project / fetch more)
-      if ( root.projectModelType === MM.ProjectsModel.LocalProjectsModel ) {
+      if ( root.projectModelType === MM.ProjectsModel.LocalProjectsModel && !__managedMode ) {
         listview.footer = addProjectComponent
       }
       else

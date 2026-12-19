@@ -8,6 +8,7 @@
  ***************************************************************************/
 
 #include "usagereportcontroller.h"
+#include "mmconfig.h"
 #include "appsettings.h"
 #include "coreutils.h"
 #include "inpututils.h"
@@ -100,7 +101,7 @@ UsageReportController *UsageReportController::create( QQmlEngine *, QJSEngine *j
 
 bool UsageReportController::isEnabled() const
 {
-  return mAppSettings && mLocalProjectsManager && mMerginApi && mAppSettings->usageReportEnabled();
+  return MM_USAGE_REPORTS && mAppSettings && mLocalProjectsManager && mMerginApi && mAppSettings->usageReportEnabled();
 }
 
 void UsageReportController::trackFeature( const QString &key )

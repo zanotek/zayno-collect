@@ -840,6 +840,7 @@ int main( int argc, char *argv[] )
   engine.rootContext()->setContextProperty( "__appwindowvisibility", appWindowVisibility );
 
   engine.rootContext()->setContextProperty( "__version", version );
+  engine.rootContext()->setContextProperty( "__managedMode", static_cast<bool>( MM_MANAGED_MODE ) );
 
 
   // Set simulated position for desktop builds

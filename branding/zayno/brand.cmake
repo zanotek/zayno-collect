@@ -11,3 +11,10 @@ set(MM_DEFAULT_API_ROOT "${ZAYNO_SERVER_URL}")
 set(MM_ORGANIZATION_NAME "Zayno")
 set(MM_ORGANIZATION_DOMAIN "zaynocollect.tz")
 set(MM_SETTINGS_APP_NAME "ZaynoCollect")
+
+# Behaviour switches
+# Managed mode: field users only see projects their server account can access.
+# Hides "Create project" and the Explore tab, and fixes the server address.
+set(MM_MANAGED_MODE ON)
+# Client data: never send usage statistics to Lutra's servers.
+set(MM_USAGE_REPORTS OFF)

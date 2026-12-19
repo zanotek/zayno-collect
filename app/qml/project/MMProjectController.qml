@@ -393,6 +393,7 @@ Item {
             id: publicProjectsBtn
 
             text: qsTr("Explore")
+            visible: !__managedMode
             iconSource: __style.globalIcon
             iconSourceSelected: __style.globalFilledIcon
             onClicked: projectsPage.state = "explore"
