@@ -392,6 +392,14 @@ if (ANDROID)
     ${CMAKE_CURRENT_SOURCE_DIR}/android/build.gradle @ONLY
   )
 
+  if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/android/res/xml/file_paths.xml)
+    file(REMOVE ${CMAKE_CURRENT_SOURCE_DIR}/android/res/xml/file_paths.xml)
+  endif ()
+  configure_file(
+    ${CMAKE_SOURCE_DIR}/cmake_templates/file_paths.xml.in
+    ${CMAKE_CURRENT_SOURCE_DIR}/android/res/xml/file_paths.xml @ONLY
+  )
+
   if (SquishQtBuiltinHook_FOUND)
     list(
       APPEND

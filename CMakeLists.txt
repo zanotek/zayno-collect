@@ -362,6 +362,21 @@ endif ()
 
 set(MM_FORMATS_PATH "${CMAKE_CURRENT_SOURCE_DIR}/docs/supported_formats.txt")
 
+# Brand profile: app name, Android application ID, default server
+set(MM_BRAND
+    "mergin"
+    CACHE STRING "Brand profile folder under branding/ (e.g. mergin, zayno)"
+)
+set(MM_BRAND_FILE "${CMAKE_SOURCE_DIR}/branding/${MM_BRAND}/brand.cmake")
+if (NOT EXISTS ${MM_BRAND_FILE})
+  message(FATAL_ERROR "Brand profile not found: ${MM_BRAND_FILE}")
+endif ()
+include(${MM_BRAND_FILE})
+if (MM_DEFAULT_API_ROOT MATCHES "CHANGE-ME")
+  message(WARNING "Brand ${MM_BRAND}: default server is still a placeholder (${MM_DEFAULT_API_ROOT})")
+endif ()
+message(STATUS "Brand: ${MM_BRAND} - ${MM_APP_DISPLAY_NAME} (${MM_ANDROID_APPLICATION_ID}), server ${MM_DEFAULT_API_ROOT}")
+
 # Generate mmconfig.h
 configure_file(
   ${CMAKE_SOURCE_DIR}/cmake_templates/mmconfig.h.in ${CMAKE_BINARY_DIR}/mmconfig.h

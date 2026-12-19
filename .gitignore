@@ -23,6 +23,7 @@ input.pro.user*
 app/android/assets
 app/android/AndroidManifest.xml
 app/android/build.gradle
+app/android/res/xml/file_paths.xml
 app/android/.gradle
 test/temp_projects/
 test/temp_extra_projects/

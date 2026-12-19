@@ -83,6 +83,7 @@ android {
     }
 
     defaultConfig {
+        applicationId = '@MM_ANDROID_APPLICATION_ID@'
         resConfig "en"
         minSdkVersion qtMinSdkVersion
         targetSdkVersion qtTargetSdkVersion

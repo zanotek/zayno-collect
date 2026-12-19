@@ -8,6 +8,7 @@
  ***************************************************************************/
 
 #include "merginapi.h"
+#include "mmconfig.h"
 
 #include <QtNetwork>
 #include <QJsonDocument>
@@ -38,7 +39,7 @@
 const QString MerginApi::sMetadataFile = QStringLiteral( "/.mergin/mergin.json" );
 const QString MerginApi::sMetadataFolder = QStringLiteral( ".mergin" );
 const QString MerginApi::sMerginConfigFile = QStringLiteral( "mergin-config.json" );
-const QString MerginApi::sDefaultApiRoot = QStringLiteral( "https://app.merginmaps.com" );
+const QString MerginApi::sDefaultApiRoot = QStringLiteral( MM_DEFAULT_API_ROOT );
 const QString MerginApi::sDefaultReportLogUrl =  QStringLiteral( "https://api.merginmaps.com/logs" );
 const QString MerginApi::USAGE_REPORT_URL = QStringLiteral( "https://api.merginmaps.com/mobile/usage-statistics" );
 const QString MerginApi::CONNECTIVITY_CHECK_URL = QStringLiteral( "https://isonline.merginmaps.com/generate_204" );
