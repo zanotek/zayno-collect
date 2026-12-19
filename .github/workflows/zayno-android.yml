@@ -125,8 +125,8 @@ jobs:
           mkdir -p "$VCPKG_ROOT" && cd "$VCPKG_ROOT"
           git init
           git remote add origin https://github.com/microsoft/vcpkg.git
-          git fetch --depth 1 origin "$(cat ${{ github.workspace }}/mm/VCPKG_BASELINE)"
-          git checkout FETCH_HEAD
+          git fetch origin master
+          git checkout "$(cat ${{ github.workspace }}/mm/VCPKG_BASELINE)"
           ./bootstrap-vcpkg.sh
 
       - name: Setup vcpkg binary cache (GitHub Packages)
